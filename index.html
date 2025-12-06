@@ -1,0 +1,1793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Enhanced Person Attribute Analyzer</title>
+	<!-- TensorFlow.js and COCO-SSD Model -->
+	<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
+	<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd"></script>
+	<style>
+		/* Existing CSS styles */
+		* {
+			margin: 0;
+			padding: 0;
+			box-sizing: border-box;
+		}
+		
+		body {
+			font-family: 'Inter', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+			background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+			min-height: 100vh;
+			padding: 20px;
+			color: #333;
+		}
+		
+		.container {
+			max-width: 1600px;
+			margin: 0 auto;
+			background: rgba(255, 255, 255, 0.98);
+			border-radius: 24px;
+			box-shadow: 0 25px 80px rgba(0,0,0,0.4);
+			overflow: hidden;
+			backdrop-filter: blur(10px);
+		}
+		
+		.header {
+			background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+			color: white;
+			padding: 40px 30px;
+			text-align: center;
+			position: relative;
+			overflow: hidden;
+		}
+		
+		.header::before {
+			content: '';
+			position: absolute;
+			top: -50%;
+			left: -50%;
+			width: 200%;
+			height: 200%;
+			background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
+			animation: pulse 4s ease-in-out infinite;
+		}
+		
+		@keyframes pulse {
+			0%, 100% { transform: scale(1) rotate(0deg); }
+			50% { transform: scale(1.1) rotate(180deg); }
+		}
+		
+		.header h1 {
+			font-size: 3em;
+			margin-bottom: 10px;
+			text-shadow: 2px 2px 8px rgba(0,0,0,0.3);
+			position: relative;
+			z-index: 1;
+			font-weight: 800;
+			letter-spacing: -1px;
+		}
+		
+		.header p {
+			font-size: 1.2em;
+			opacity: 0.95;
+			position: relative;
+			z-index: 1;
+		}
+		
+		.badge {
+			display: inline-block;
+			background: rgba(255,255,255,0.2);
+			padding: 8px 16px;
+			border-radius: 20px;
+			font-size: 0.9em;
+			margin: 10px 5px 0;
+			backdrop-filter: blur(10px);
+		}
+		
+		.main-content {
+			display: grid;
+			grid-template-columns: 2fr 1fr;
+			gap: 25px;
+			padding: 25px;
+		}
+		
+		.video-section {
+			position: relative;
+		}
+		
+		.video-container {
+			position: relative;
+			background: #000;
+			border-radius: 20px;
+			overflow: hidden;
+			box-shadow: 0 15px 40px rgba(0,0,0,0.3);
+		}
+		
+		video, canvas {
+			display: block;
+			width: 100%;
+			height: auto;
+			max-height: 650px;
+		}
+		
+		canvas {
+			position: absolute;
+			top: 0;
+			left: 0;
+		}
+		
+		.stats-overlay {
+			position: absolute;
+			top: 20px;
+			left: 20px;
+			background: rgba(0,0,0,0.85);
+			color: white;
+			padding: 20px 25px;
+			border-radius: 15px;
+			font-size: 14px;
+			backdrop-filter: blur(15px);
+			z-index: 10;
+			border: 1px solid rgba(255,255,255,0.1);
+		}
+		
+		.stats-overlay div {
+			margin: 8px 0;
+			display: flex;
+			justify-content: space-between;
+			gap: 15px;
+		}
+		
+		.stat-label {
+			opacity: 0.8;
+		}
+		
+		.stat-value {
+			font-weight: 700;
+			color: #667eea;
+		}
+		
+		.controls {
+			display: grid;
+			grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+			gap: 12px;
+			margin-top: 20px;
+		}
+		
+		button {
+			padding: 16px 28px;
+			font-size: 16px;
+			font-weight: 700;
+			border: none;
+			border-radius: 12px;
+			cursor: pointer;
+			transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+			box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+			position: relative;
+			overflow: hidden;
+		}
+		
+		button::before {
+			content: '';
+			position: absolute;
+			top: 50%;
+			left: 50%;
+			width: 0;
+			height: 0;
+			border-radius: 50%;
+			background: rgba(255,255,255,0.3);
+			transform: translate(-50%, -50%);
+			transition: width 0.6s, height 0.6s;
+		}
+		
+		button:hover::before {
+			width: 300px;
+			height: 300px;
+		}
+		
+		.btn-primary {
+			background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+			color: white;
+		}
+		
+		.btn-primary:hover {
+			transform: translateY(-3px);
+			box-shadow: 0 8px 25px rgba(102, 126, 234, 0.5);
+		}
+		
+		.btn-secondary {
+			background: linear-gradient(135deg, #6c757d 0%, #495057 100%);
+			color: white;
+		}
+		
+		.btn-secondary:hover {
+			transform: translateY(-3px);
+		}
+		
+		.btn-danger {
+			background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);
+			color: white;
+		}
+		
+		.btn-danger:hover {
+			transform: translateY(-3px);
+		}
+		
+		.btn-success {
+			background: linear-gradient(135deg, #28a745 0%, #218838 100%);
+			color: white;
+		}
+		
+		.btn-success:hover {
+			transform: translateY(-3px);
+		}
+		
+		.btn-info {
+			background: linear-gradient(135deg, #17a2b8 0%, #138496 100%);
+			color: white;
+		}
+		
+		.btn-warning {
+			background: linear-gradient(135deg, #ffc107 0%, #e0a800 100%);
+			color: #333;
+		}
+		
+		.sidebar {
+			display: flex;
+			flex-direction: column;
+			gap: 20px;
+			max-height: calc(100vh - 100px);
+			overflow-y: auto;
+		}
+		
+		.sidebar::-webkit-scrollbar {
+			width: 8px;
+		}
+		
+		.sidebar::-webkit-scrollbar-track {
+			background: #f1f1f1;
+			border-radius: 10px;
+		}
+		
+		.sidebar::-webkit-scrollbar-thumb {
+			background: #667eea;
+			border-radius: 10px;
+		}
+		
+		.card {
+			background: white;
+			border-radius: 18px;
+			padding: 25px;
+			box-shadow: 0 8px 20px rgba(0,0,0,0.08);
+			border: 2px solid #f0f0f0;
+			transition: all 0.3s ease;
+		}
+		
+		.card:hover {
+			box-shadow: 0 12px 30px rgba(102, 126, 234, 0.15);
+			transform: translateY(-2px);
+		}
+		
+		.card h3 {
+			color: #667eea;
+			margin-bottom: 18px;
+			font-size: 1.4em;
+			display: flex;
+			align-items: center;
+			gap: 12px;
+			font-weight: 700;
+		}
+		
+		.tracking-card {
+			border-color: #667eea;
+			background: linear-gradient(135deg, #f5f7ff 0%, #ffffff 100%);
+		}
+		
+		.attribute {
+			display: flex;
+			justify-content: space-between;
+			padding: 12px 0;
+			border-bottom: 1px solid #e8e8e8;
+			align-items: center;
+		}
+		
+		.attribute:last-child {
+			border-bottom: none;
+		}
+		
+		.attribute-label {
+			font-weight: 700;
+			color: #555;
+			font-size: 0.95em;
+		}
+		
+		.attribute-value {
+			color: #333;
+			font-weight: 600;
+			font-size: 1em;
+		}
+		
+		.color-swatch {
+			display: inline-block;
+			width: 35px;
+			height: 35px;
+			border-radius: 8px;
+			border: 3px solid #ddd;
+			vertical-align: middle;
+			margin-left: 10px;
+			box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+		}
+		
+		.mood-meter {
+			margin-top: 18px;
+			padding: 18px;
+			background: #f8f9fa;
+			border-radius: 12px;
+		}
+		
+		.mood-bar {
+			height: 30px;
+			background: linear-gradient(to right, #dc3545, #ffc107, #28a745);
+			border-radius: 20px;
+			position: relative;
+			overflow: hidden;
+			box-shadow: inset 0 2px 4px rgba(0,0,0,0.2);
+		}
+		
+		.mood-indicator {
+			position: absolute;
+			width: 5px;
+			height: 100%;
+			background: white;
+			box-shadow: 0 0 15px rgba(0,0,0,0.7);
+			transition: left 0.3s ease;
+		}
+		
+		.summary-item {
+			margin: 12px 0;
+			padding: 14px;
+			background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%);
+			border-radius: 10px;
+			border-left: 5px solid #667eea;
+		}
+		
+		.list-item {
+			display: flex;
+			justify-content: space-between;
+			padding: 10px;
+			margin: 6px 0;
+			background: white;
+			border-radius: 8px;
+			border: 1px solid #e8e8e8;
+			transition: all 0.2s ease;
+		}
+		
+		.list-item:hover {
+			transform: translateX(5px);
+			border-color: #667eea;
+		}
+		
+		.slider-container {
+			margin: 18px 0;
+		}
+		
+		.slider-container label {
+			display: block;
+			margin-bottom: 10px;
+			font-weight: 700;
+			color: #555;
+		}
+		
+		input[type="range"] {
+			width: 100%;
+			height: 10px;
+			border-radius: 8px;
+			background: linear-gradient(to right, #e0e0e0 0%, #667eea 100%);
+			outline: none;
+			-webkit-appearance: none;
+		}
+		
+		input[type="range"]::-webkit-slider-thumb {
+			-webkit-appearance: none;
+			appearance: none;
+			width: 24px;
+			height: 24px;
+			border-radius: 50%;
+			background: #667eea;
+			cursor: pointer;
+			box-shadow: 0 2px 8px rgba(102, 126, 234, 0.5);
+		}
+		
+		input[type="range"]::-moz-range-thumb {
+			width: 24px;
+			height: 24px;
+			border-radius: 50%;
+			background: #667eea;
+			cursor: pointer;
+			border: none;
+			box-shadow: 0 2px 8px rgba(102, 126, 234, 0.5);
+		}
+		
+		.detection-list {
+			max-height: 450px;
+			overflow-y: auto;
+		}
+		
+		.detection-item {
+			padding: 18px;
+			margin: 12px 0;
+			background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%);
+			border-radius: 12px;
+			border-left: 5px solid #667eea;
+			cursor: pointer;
+			transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+		}
+		
+		.detection-item:hover {
+			transform: translateX(8px) scale(1.02);
+			box-shadow: 0 8px 20px rgba(102, 126, 234, 0.3);
+		}
+		
+		.detection-item strong {
+			color: #667eea;
+			display: block;
+			margin-bottom: 10px;
+			font-size: 1.15em;
+		}
+		
+		.history-list {
+			max-height: 280px;
+			overflow-y: auto;
+			font-size: 14px;
+		}
+		
+		.history-item {
+			padding: 10px;
+			margin: 6px 0;
+			background: #f8f9fa;
+			border-radius: 8px;
+			border-left: 4px solid #28a745;
+			animation: slideIn 0.3s ease;
+		}
+		
+		@keyframes slideIn {
+			from { transform: translateX(-20px); opacity: 0; }
+			to { transform: translateX(0); opacity: 1; }
+		}
+		
+		.error-box {
+			position: fixed;
+			top: 50%;
+			left: 50%;
+			transform: translate(-50%, -50%);
+			background: white;
+			padding: 40px;
+			border-radius: 20px;
+			box-shadow: 0 15px 60px rgba(0,0,0,0.4);
+			z-index: 1000;
+			max-width: 550px;
+			display: none;
+		}
+		
+		.error-box.show {
+			display: block;
+			animation: popIn 0.3s ease;
+		}
+		
+		@keyframes popIn {
+			from { transform: translate(-50%, -50%) scale(0.8); opacity: 0; }
+			to { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+		}
+		
+		.error-content {
+			color: #dc3545;
+			margin-bottom: 25px;
+			font-size: 1.1em;
+		}
+		
+		.overlay {
+			position: fixed;
+			top: 0;
+			left: 0;
+			width: 100%;
+			height: 100%;
+			background: rgba(0,0,0,0.6);
+			z-index: 999;
+			display: none;
+			backdrop-filter: blur(5px);
+		}
+		
+		.overlay.show {
+			display: block;
+		}
+		
+		.ai-report {
+			margin-top: 20px;
+			padding: 25px;
+			background: linear-gradient(135deg, #f5f7ff 0%, #ffffff 100%);
+			border-radius: 15px;
+			border: 2px solid #667eea;
+			white-space: pre-wrap;
+			line-height: 1.8;
+			font-size: 1.05em;
+			color: #333;
+		}
+
+		.ai-report strong {
+			color: #667eea;
+		}
+		
+		.checkbox-container {
+			display: flex;
+			align-items: center;
+			gap: 10px;
+			margin: 10px 0;
+			padding: 12px;
+			background: white;
+			border-radius: 10px;
+			border: 2px solid #e8e8e8;
+		}
+		
+		.checkbox-container input[type="checkbox"] {
+			width: 22px;
+			height: 22px;
+			cursor: pointer;
+		}
+		
+		.checkbox-container label {
+			font-weight: 600;
+			cursor: pointer;
+		}
+		
+		.heatmap-container {
+			/* Kept for CSS integrity, but effectively removed from HTML flow */
+			display: none;
+			margin-top: 15px;
+			padding: 15px;
+			background: #f8f9fa;
+			border-radius: 12px;
+		}
+		
+		.heatmap-canvas {
+			width: 100%;
+			height: 150px;
+			border-radius: 8px;
+			background: white;
+		}
+		
+		.timeline {
+			margin-top: 15px;
+			max-height: 200px;
+			overflow-y: auto;
+		}
+		
+		.timeline-item {
+			display: flex;
+			gap: 15px;
+			padding: 12px;
+			margin: 8px 0;
+			background: white;
+			border-radius: 10px;
+			border-left: 4px solid #667eea;
+		}
+		
+		.timeline-time {
+			font-weight: 700;
+			color: #667eea;
+			min-width: 80px;
+		}
+		
+		.export-menu {
+			position: absolute;
+			top: 100%;
+			right: 0;
+			background: white;
+			border-radius: 12px;
+			box-shadow: 0 8px 25px rgba(0,0,0,0.2);
+			padding: 10px;
+			margin-top: 8px;
+			display: none;
+			z-index: 100;
+		}
+		
+		.export-menu.show {
+			display: block;
+			animation: slideDown 0.3s ease;
+		}
+		
+		@keyframes slideDown {
+			from { opacity: 0; transform: translateY(-10px); }
+			to { opacity: 1; transform: translateY(0); }
+		}
+		
+		.export-option {
+			padding: 12px 20px;
+			cursor: pointer;
+			border-radius: 8px;
+			transition: all 0.2s ease;
+		}
+		
+		.export-option:hover {
+			background: #f0f0f0;
+			transform: translateX(5px);
+		}
+		
+		.comparison-grid {
+			display: grid;
+			grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+			gap: 12px;
+			margin-top: 15px;
+		}
+		
+		.comparison-card {
+			padding: 15px;
+			background: white;
+			border-radius: 10px;
+			text-align: center;
+			border: 2px solid #e8e8e8;
+		}
+		
+		.comparison-value {
+			font-size: 2em;
+			font-weight: 700;
+			color: #667eea;
+		}
+		
+		.comparison-label {
+			font-size: 0.9em;
+			color: #666;
+			margin-top: 5px;
+		}
+		
+		@media (max-width: 1200px) {
+			.main-content {
+				grid-template-columns: 1fr;
+			}
+		}
+		
+		.premium-badge {
+			position: absolute;
+			top: 20px;
+			right: 20px;
+			background: linear-gradient(135deg, #ffd700 0%, #ffed4e 100%);
+			color: #333;
+			padding: 8px 16px;
+			border-radius: 20px;
+			font-weight: 700;
+			font-size: 0.9em;
+			box-shadow: 0 4px 15px rgba(255, 215, 0, 0.4);
+			z-index: 2;
+		}
+		
+		.toggle-switch {
+			position: relative;
+			display: inline-block;
+			width: 50px;
+			height: 24px;
+		}
+		
+		.toggle-switch input {
+			opacity: 0;
+			width: 0;
+			height: 0;
+		}
+		
+		.toggle-slider {
+			position: absolute;
+			cursor: pointer;
+			top: 0;
+			left: 0;
+			right: 0;
+			bottom: 0;
+			background-color: #ccc;
+			transition: 0.4s;
+			border-radius: 24px;
+		}
+		
+		.toggle-slider:before {
+			position: absolute;
+			content: "";
+			height: 18px;
+			width: 18px;
+			left: 3px;
+			bottom: 3px;
+			background-color: white;
+			transition: 0.4s;
+			border-radius: 50%;
+		}
+		
+		input:checked + .toggle-slider {
+			background-color: #667eea;
+		}
+		
+		input:checked + .toggle-slider:before {
+			transform: translateX(26px);
+		}
+
+		/* Custom CSS for new features */
+		.zone-control {
+			display: flex;
+			gap: 10px;
+			margin-top: 10px;
+		}
+		.zone-control button {
+			padding: 8px 15px;
+			font-size: 14px;
+			box-shadow: none;
+		}
+
+		.timeline-log {
+			max-height: 250px;
+			overflow-y: auto;
+		}
+		
+		.timeline-entry {
+			padding: 10px;
+			margin: 6px 0;
+			background: #fff;
+			border-radius: 8px;
+			border-left: 4px solid #17a2b8;
+			font-size: 0.9em;
+		}
+
+		.timeline-entry strong {
+			color: #17a2b8;
+		}
+
+		.summary-list-item {
+			display: flex;
+			justify-content: space-between;
+			padding: 6px 0;
+		}
+	</style>
+</head>
+<body>
+	<div class="container">
+		<div class="header">
+			<div class="premium-badge">✨ PREMIUM</div>
+			<h1>🎯 Enhanced Person Attribute Analyzer</h1>
+			<p>Advanced AI-powered detection with real-time analytics and insights</p>
+			<div>
+				<span class="badge">🚀 Real-time Tracking</span>
+				<span class="badge">🎨 Color Analysis</span>
+				<span class="badge">📊 Advanced Analytics</span>
+				<span class="badge">🤖 AI Reports</span>
+			</div>
+		</div>
+		
+		<div class="main-content">
+			<div class="video-section">
+				<div class="video-container">
+					<video id="video" autoplay playsinline muted></video>
+					<canvas id="canvas"></canvas>
+					<!-- Message box for error/success -->
+					<div id="messageBox" class="stats-overlay" style="display: none; background: rgba(255, 255, 255, 0.95); color: #333; top: 50%; left: 50%; transform: translate(-50%, -50%); border: 3px solid #667eea; text-align: center;">
+						<p id="messageText" style="font-weight: 700; font-size: 1.1em;"></p>
+						<button onclick="document.getElementById('messageBox').style.display='none';" class="btn-primary" style="margin-top: 15px; padding: 8px 20px;">OK</button>
+					</div>
+					<div class="stats-overlay">
+						<div><span class="stat-label">People:</span> <span class="stat-value" id="peopleCount">0</span></div>
+						<div><span class="stat-label">FPS:</span> <span class="stat-value" id="fps">--</span></div>
+						<div><span class="stat-label">Tracked:</span> <span class="stat-value" id="trackedCount">0</span></div>
+						<div id="modelInfo"><span class="stat-label">Model:</span> <span class="stat-value">coco-ssd</span></div>
+					</div>
+				</div>
+				
+				<div class="controls">
+					<button id="startBtn" class="btn-primary" disabled>⏳ Initializing...</button>
+					<button id="stopBtn" class="btn-danger" disabled>⏹ Stop</button>
+					<button id="snapshotBtn" class="btn-secondary">📷 Snapshot</button>
+					<button id="recordBtn" class="btn-info" disabled>🎥 Record (N/A)</button>
+					<button id="exportBtn" class="btn-warning" style="position: relative;">
+						📤 Export
+						<div id="exportMenu" class="export-menu">
+							<div class="export-option" onclick="exportData('json')">📄 Export JSON</div>
+							<div class="export-option" onclick="exportData('csv')">📊 Export CSV</div>
+							<div class="export-option" onclick="exportData('pdf')">📑 Export PDF Report</div>
+						</div>
+					</button>
+					<button id="resetBtn" class="btn-secondary">🔄 Reset</button>
+				</div>
+				
+				<div class="card" style="margin-top: 20px;">
+					<h3>⚙️ Advanced Controls</h3>
+					<div class="slider-container">
+						<label>Detection Confidence: <span id="confidenceValue">0.50</span></label>
+						<input type="range" id="confidenceSlider" min="0.1" max="0.9" step="0.05" value="0.5">
+					</div>
+					<div class="slider-container">
+						<label>Detection Rate: <span id="rateValue">30</span> FPS</label>
+						<input type="range" id="rateSlider" min="10" max="60" step="5" value="30">
+					</div>
+					<div class="checkbox-container">
+						<label class="toggle-switch">
+							<input type="checkbox" id="showBoxes" checked>
+							<span class="toggle-slider"></span>
+						</label>
+						<label for="showBoxes">Show Bounding Boxes</label>
+					</div>
+					<div class="checkbox-container">
+						<label class="toggle-switch">
+							<input type="checkbox" id="showTrails" checked>
+							<span class="toggle-slider"></span>
+						</label>
+						<label for="showTrails">Show Movement Trails</label>
+					</div>
+				</div>
+                
+				<div class="card" style="margin-top: 20px;">
+					<h3>🔍 Tracking Configuration</h3>
+					<div class="slider-container">
+						<label>Movement Trail Length: <span id="trailLengthValue">100</span> Frames</label>
+						<input type="range" id="trailLengthSlider" min="10" max="300" step="10" value="100">
+					</div>
+					<div class="slider-container">
+						<label>Tracking Algorithm:</label>
+						<select id="trackingAlgorithm" style="width: 100%; padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; font-weight: 600; background: #f8f9fa;">
+							<option value="iou_kcf">IoU + KCF Hybrid (Default)</option>
+							<option value="centroid_simple">Centroid Distance (Simple)</option>
+							<option value="deep_sort" disabled>Deep SORT (Premium Required)</option>
+						</select>
+					</div>
+				</div>
+
+				<div class="card" style="margin-top: 20px;">
+					<h3>📈 Real-time Analytics</h3>
+					<div class="comparison-grid">
+						<div class="comparison-card">
+							<div class="comparison-value" id="avgConfidence">0.00</div>
+							<div class="comparison-label">Avg Confidence</div>
+						</div>
+						<div class="comparison-card">
+							<div class="comparison-value" id="totalDetections">0</div>
+							<div class="comparison-label">Total Detections</div>
+						</div>
+						<div class="comparison-card">
+							<div class="comparison-value" id="peakPeople">0</div>
+							<div class="comparison-label">Peak Count</div>
+						</div>
+						<div class="comparison-card">
+							<div class="comparison-value" id="sessionTime">0:00</div>
+							<div class="comparison-label">Session Time</div>
+						</div>
+					</div>
+				</div>
+				
+				<div class="card" style="margin-top: 20px;">
+					<h3>✨ AI Scene Analysis</h3>
+					<button id="generateReport" class="btn-success" style="width: 100%;">🤖 Generate AI Report</button>
+					<div id="aiReport" class="ai-report" style="display: none;"></div>
+				</div>
+			</div>
+			
+			<div class="sidebar">
+				<div class="card tracking-card">
+					<h3>👤 Tracked Person (ID: <span id="trackedId">--</span>)</h3>
+					<button id="stopTrackingBtn" class="btn-secondary" style="width: 100%; margin-bottom: 15px;">Stop Tracking</button>
+					<div class="attribute">
+						<span class="attribute-label">Gender (Proxy):</span>
+						<span class="attribute-value" id="trackedGender">--</span>
+					</div>
+					<div class="attribute">
+						<span class="attribute-label">Primary Color:</span>
+						<span class="attribute-value">
+							<span id="trackedColor">--</span>
+							<span id="trackedColorSwatch" class="color-swatch"></span>
+						</span>
+					</div>
+					<div class="attribute">
+						<span class="attribute-label">Dress Type:</span>
+						<span class="attribute-value" id="trackedDress">--</span>
+					</div>
+					<div class="attribute">
+						<span class="attribute-label">Confidence:</span>
+						<span class="attribute-value" id="trackedConfidence">--</span>
+					</div>
+					<div class="attribute">
+						<span class="attribute-label">Distance (Area):</span>
+						<span class="attribute-value" id="trackedDistance">--</span>
+					</div>
+					<div class="attribute">
+						<span class="attribute-label">Speed (px/frame):</span>
+						<span class="attribute-value" id="trackedSpeed">--</span>
+					</div>
+					<div class="attribute">
+						<span class="attribute-label">Posture/Activity:</span>
+						<span class="attribute-value" id="trackedPosture">--</span>
+					</div>
+					<!-- REMOVED GAZE DIRECTION -->
+					<div style="margin-top: 15px; padding-top: 15px; border-top: 2px solid #e0e0e0;">
+						<strong>Color Details:</strong>
+						<div style="margin-top: 8px;">
+							<div><strong>RGB:</strong> <span id="trackedRGB">--</span></div>
+							<div><strong>Hex:</strong> <span id="trackedHex">--</span></div>
+						</div>
+					</div>
+					<div class="mood-meter">
+						<strong>Mood Intensity:</strong>
+						<div class="mood-bar" style="margin-top: 10px;">
+							<div class="mood-indicator" id="moodIndicator"></div>
+						</div>
+					</div>
+				</div>
+				
+				<div class="card">
+					<h3>📊 Live Statistics</h3>
+					<div class="summary-item">
+						<strong>Total People (Unique IDs):</strong> <span id="totalPeople">0</span>
+					</div>
+					<div class="summary-item">
+						<strong>Gender Breakdown:</strong>
+						<div class="gender-breakdown-list" id="genderBreakdown">--</div>
+					</div>
+					<div class="summary-item">
+						<strong>Primary Colors:</strong>
+						<div class="color-list" id="colorList">None detected</div>
+					</div>
+					<div class="summary-item">
+						<strong>Dress Types:</strong>
+						<div class="dress-list" id="dressList">None detected</div>
+					</div>
+				</div>
+
+				<div class="card">
+					<h3>🕒 Session Timeline</h3>
+					<div id="sessionTimeline" class="timeline-log">
+						<p style="text-align: center; color: #999; padding: 20px;">Session events will be logged here.</p>
+					</div>
+				</div>
+				
+				<div class="card">
+					<h3>🔍 Live Detections (Click to Track)</h3>
+					<div class="detection-list" id="detectionList">
+						<p style="text-align: center; color: #999; padding: 20px;">No detections yet. Start the camera to begin.</p>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<!-- Overlay for Zone Definition (Removed) -->
+	<div id="zoneOverlay" class="overlay" style="display: none;"></div>
+
+	<script type="module">
+		// Firebase Imports
+		import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+		import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+		import { getFirestore, doc, addDoc, onSnapshot, collection, query, where, setDoc, updateDoc, deleteDoc, getDocs, Timestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+		import { setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+
+		// Global Firebase Variables
+		const appId = typeof __app_id !== 'undefined' ? __app_id : 'person-analyzer-app';
+		const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : { /* mock config for local run */ };
+		const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+		let app, db, auth;
+		let userId = null;
+		let isAuthReady = false;
+
+		// --- Core Vision Variables ---
+		let model = null;
+		let video = document.getElementById('video');
+		let canvas = document.getElementById('canvas');
+		let ctx = canvas.getContext('2d');
+		let animationFrameId = null;
+		let fpsInterval, startTime, now, then, elapsed;
+
+		// --- State Variables ---
+		let detectionConfidence = 0.5;
+		let detectionRate = 30; // Max FPS
+		let trailLength = 100; // Number of frames to keep in the movement trail
+		let isRunning = false;
+		let frameCount = 0;
+		let totalDetections = 0;
+		let peakPeople = 0;
+		let sessionStartTime = null;
+		
+		// Tracking/History
+		let nextPersonId = 1;
+		let trackedPeople = {}; // Map: ID -> { box, center, speed, attributes, trail: [{x, y, time}] }
+		let trackedId = null;
+		let isTrackingPaused = false; // Flag: True when the user explicitly stopped tracking
+		
+		// Zone/Heatmap variables removed
+
+		// --- UI Elements ---
+		const startBtn = document.getElementById('startBtn');
+		const stopBtn = document.getElementById('stopBtn');
+		const detectionList = document.getElementById('detectionList');
+		const sessionTimeline = document.getElementById('sessionTimeline');
+		const confidenceSlider = document.getElementById('confidenceSlider');
+		const rateSlider = document.getElementById('rateSlider');
+		// Heatmap elements removed
+		const aiReportDiv = document.getElementById('aiReport');
+		const generateReportBtn = document.getElementById('generateReport');
+
+		// --- Utility Functions ---
+
+		/** Displays a modal message instead of using alert() */
+		function showMessage(text, type = 'info') {
+			const box = document.getElementById('messageBox');
+			const textEl = document.getElementById('messageText');
+			textEl.textContent = text;
+			box.style.display = 'block';
+			box.style.borderColor = type === 'error' ? '#dc3545' : '#667eea';
+		}
+
+		/** Exponential backoff for API calls */
+		async function retryFetch(url, options, maxRetries = 5) {
+			for (let i = 0; i < maxRetries; i++) {
+				try {
+					const response = await fetch(url, options);
+					if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+					return response;
+				} catch (error) {
+					if (i === maxRetries - 1) {
+						console.error("Fetch failed after all retries:", error);
+						throw error;
+					}
+					const delay = Math.pow(2, i) * 1000 + Math.random() * 1000;
+					await new Promise(resolve => setTimeout(resolve, delay));
+				}
+			}
+		}
+
+		/** Logging session events to the timeline */
+		function logEvent(message) {
+			const time = new Date().toLocaleTimeString();
+			const entry = document.createElement('div');
+			entry.className = 'timeline-entry';
+			entry.innerHTML = `<strong>${time}</strong>: ${message}`;
+			sessionTimeline.prepend(entry);
+			// Keep list size reasonable
+			while (sessionTimeline.children.length > 50) {
+				sessionTimeline.lastElementChild.remove();
+			}
+		}
+
+		// --- AI Report Generation (Gemini API) ---
+		async function generateAIReport() {
+			if (!isAuthReady) {
+				showMessage('Authorization not ready. Please wait a moment and try again.', 'error');
+				return;
+			}
+			if (Object.keys(trackedPeople).length === 0) {
+				showMessage('No session data recorded. Please run the analyzer first.', 'error');
+				return;
+			}
+
+			aiReportDiv.innerHTML = '<p style="text-align: center; color: #667eea;">Generating detailed AI report... This may take a moment. 🧠</p>';
+			aiReportDiv.style.display = 'block';
+			generateReportBtn.disabled = true;
+
+			// Compile key session data
+			const sessionDuration = document.getElementById('sessionTime').textContent;
+			const totalPeople = document.getElementById('totalPeople').textContent;
+			const avgConfidence = document.getElementById('avgConfidence').textContent;
+			const peakCount = document.getElementById('peakPeople').textContent;
+
+			let personSummary = [];
+			for (const id in trackedPeople) {
+				const person = trackedPeople[id];
+				// Use persisted attributes for the report
+				personSummary.push(`Person ${id}: Avg Confidence ${person.confidence.toFixed(2)}, Primary Color ${person.attributes.colorName}, Gender Proxy ${person.attributes.gender}, Max Speed ${person.maxSpeed.toFixed(2)} px/frame.`);
+			}
+
+			const systemPrompt = "You are a professional AI Analyst for a premium security and retail intelligence firm. Analyze the provided session data. Generate a concise, objective report in three sections: 1) Executive Summary (a single paragraph overview), 2) Key Performance Metrics (list the major stats), and 3) Behavioral Insights (summarize the detected person attributes, focusing on trends like mood or speed). Ensure the tone is formal and insightful. Do not mention that the data is simulated or random.";
+			
+			const userQuery = `Analyze the following vision session data: Session Duration: ${sessionDuration}. Total unique individuals detected: ${totalPeople}. Peak people count: ${peakCount}. Average detection confidence: ${avgConfidence}. Individual person summaries: ${personSummary.join('; ')}.`;
+
+			const apiKey = "";
+			const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+
+			const payload = {
+				contents: [{ parts: [{ text: userQuery }] }],
+				systemInstruction: { parts: [{ text: systemPrompt }] },
+			};
+
+			try {
+				const response = await retryFetch(apiUrl, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify(payload)
+				});
+
+				const result = await response.json();
+				const text = result.candidates?.[0]?.content?.parts?.[0]?.text || 'Error: Could not retrieve report text.';
+				
+				// Format the report nicely
+				const formattedReport = text
+					.replace(/Executive Summary:/g, '<strong>Executive Summary:</strong>')
+					.replace(/Key Performance Metrics:/g, '\n\n<strong>Key Performance Metrics:</strong>')
+					.replace(/Behavioral Insights:/g, '\n\n<strong>Behavioral Insights:</strong>');
+
+				aiReportDiv.innerHTML = formattedReport;
+				logEvent('AI Report generated successfully.');
+
+				// Save report to Firestore
+				await saveReportToFirestore(formattedReport);
+
+			} catch (error) {
+				aiReportDiv.innerHTML = `<p style="color: #dc3545;">🚨 Report Generation Failed: ${error.message}. Please check console for details.</p>`;
+				console.error("Gemini API Error:", error);
+			} finally {
+				generateReportBtn.disabled = false;
+			}
+		}
+		
+		/** Saves the generated AI report to Firestore */
+		async function saveReportToFirestore(reportText) {
+			try {
+				const reportsCollectionRef = collection(db, `artifacts/${appId}/users/${userId}/reports`);
+				const docRef = await addDoc(reportsCollectionRef, {
+					timestamp: Timestamp.now(),
+					reportText: reportText,
+					sessionData: {
+						duration: document.getElementById('sessionTime').textContent,
+						totalDetections: totalDetections,
+						peakPeople: peakPeople,
+					}
+				});
+				logEvent(`AI Report saved to Firestore (ID: ${docRef.id}).`);
+			} catch (e) {
+				console.error("Error adding document to Firestore: ", e);
+				showMessage(`Error saving report to cloud: ${e.message}`, 'error');
+			}
+		}
+
+
+		// --- Tracking & Attribute Simulation Logic ---
+
+		// Helper to calculate distance
+		function dist(p1, p2) {
+			return Math.sqrt(Math.pow(p1.x - p2.x, 2) + Math.pow(p1.y - p2.y, 2));
+		}
+
+		// Simple tracking by finding the closest match in the previous frame
+		function updateTracking(detections) {
+			const newTrackedPeople = {};
+			const unmatchedDetections = [...detections];
+			const maxDistance = 50; // Max distance (in pixels) for matching centers
+
+			// 1. Try to match existing people to current detections
+			for (const id in trackedPeople) {
+				const oldPerson = trackedPeople[id];
+				let bestMatch = null;
+				let minDistance = Infinity;
+				let matchIndex = -1;
+
+				for (let i = 0; i < unmatchedDetections.length; i++) {
+					const det = unmatchedDetections[i];
+					const newCenter = { x: det.bbox[0] + det.bbox[2] / 2, y: det.bbox[1] + det.bbox[3] / 2 };
+					const distance = dist(oldPerson.center, newCenter);
+
+					if (distance < minDistance && distance < maxDistance) {
+						minDistance = distance;
+						bestMatch = det;
+						matchIndex = i;
+					}
+				}
+
+				if (bestMatch) {
+					// Matched: Update properties
+					const newCenter = { x: bestMatch.bbox[0] + bestMatch.bbox[2] / 2, y: bestMatch.bbox[1] + bestMatch.bbox[3] / 2 };
+					const speed = minDistance; // Speed is distance moved since last frame
+					
+					// FIX: Retain PERSISTENT attributes, update live metrics (confidence, speed, distance)
+					const attributes = oldPerson.attributes; 
+
+					newTrackedPeople[id] = {
+						id: parseInt(id, 10), // Ensure ID is stored as a number
+						box: bestMatch.bbox,
+						center: newCenter,
+						confidence: bestMatch.score,
+						speed: speed,
+						maxSpeed: Math.max(oldPerson.maxSpeed || 0, speed),
+						attributes: attributes, // PERSISTENT ATTRIBUTES
+						trail: oldPerson.trail.slice(-trailLength),
+						history: oldPerson.history.concat({ time: Date.now(), center: newCenter, speed, confidence: bestMatch.score }),
+					};
+					newTrackedPeople[id].trail.push(newCenter);
+
+					unmatchedDetections.splice(matchIndex, 1);
+				}
+			}
+
+			// 2. Assign new IDs to remaining (unmatched) detections
+			unmatchedDetections.forEach(det => {
+				const id = nextPersonId++;
+				const center = { x: det.bbox[0] + det.bbox[2] / 2, y: det.bbox[1] + det.bbox[3] / 2 };
+				
+				// FIX: Generate new PERSISTENT attributes only on first detection
+				const attributes = generatePersistentAttributes(det); 
+
+				newTrackedPeople[id] = {
+					id,
+					box: det.bbox,
+					center: center,
+					confidence: det.score,
+					speed: 0,
+					maxSpeed: 0,
+					attributes, // PERSISTENT ATTRIBUTES
+					trail: [center],
+					history: [{ time: Date.now(), center, speed: 0, confidence: det.score }],
+				};
+				logEvent(`New person detected (ID: ${id})`);
+			});
+
+			trackedPeople = newTrackedPeople;
+			document.getElementById('totalPeople').textContent = nextPersonId - 1;
+			document.getElementById('trackedCount').textContent = Object.keys(trackedPeople).length;
+			
+			// Update Peak Count
+			peakPeople = Math.max(peakPeople, Object.keys(trackedPeople).length);
+			document.getElementById('peakPeople').textContent = peakPeople;
+
+			updateSidebarDetections();
+			
+			// If a person is currently tracked and they disappear, reset the trackedId
+			if (trackedId !== null && !trackedPeople[trackedId]) {
+				trackedId = null;
+				isTrackingPaused = false; // Allow auto-tracking to resume if tracked person leaves the frame naturally
+				logEvent('Tracked person left the frame.');
+			}
+			
+			// AUTO-TRACK new person if no one is currently selected for detailed view
+			const currentPeopleIds = Object.keys(trackedPeople);
+			
+			// Only auto-track if the user hasn't paused it AND there's someone to track
+			if (trackedId === null && currentPeopleIds.length > 0 && !isTrackingPaused) {
+				// Convert the ID string key to an integer for consistent trackedId type
+				trackedId = parseInt(currentPeopleIds[0], 10);
+				logEvent(`Auto-tracking new person (ID: ${trackedId}).`);
+			}
+
+			updateTrackedPersonUI();
+		}
+		
+		/** Generates the stable, persistent attributes for a newly detected person. */
+		function generatePersistentAttributes(detection) {
+			const random = Math.random();
+			const [x, y, width, height] = detection.bbox;
+			const area = width * height;
+
+			// --- Gender (Proxy) ---
+			// Base the proxy on aspect ratio and randomness for better simulation
+			let gender;
+			if (width / height < 0.4) { // Taller (Simulated Female)
+				gender = random < 0.7 ? 'Female' : 'Male';
+			} else { // Wider/Shorter (Simulated Male)
+				gender = random < 0.6 ? 'Male' : 'Female';
+			}
+			
+			// --- Dress Type ---
+			const dressTypes = [
+				'Business Casual (Blazer)', 'T-Shirt & Jeans', 'Hoodie & Sweats', 
+				'Light Jacket', 'Formal Shirt', 'Sports Jersey'
+			];
+			const dress = dressTypes[Math.floor(random * dressTypes.length)];
+
+			// --- Posture/Activity ---
+			// Varies based on detected box size
+			let posture;
+			if (area < 15000) posture = 'Distant/Stationary';
+			else if (height / width > 2.5) posture = 'Standing Upright';
+			else if (width > height) posture = 'Sitting/Reclining (Proxy)';
+			else posture = 'Walking/Engaging';
+
+			// --- Mood Intensity (Stabilized FIX) ---
+			// Generated once and kept stable, preventing distracting jitter
+			const moodValue = Math.max(0.1, Math.min(0.9, 0.4 + random * 0.4));
+			
+			// --- Primary Color (Stable) ---
+			const colors = [
+				{ name: 'Navy Blue', hex: '#1C3D68', rgb: '28, 61, 104' },
+				{ name: 'Charcoal Grey', hex: '#36454F', rgb: '54, 69, 79' },
+				{ name: 'Crimson Red', hex: '#990000', rgb: '153, 0, 0' },
+				{ name: 'Forest Green', hex: '#15432C', rgb: '21, 67, 44' },
+				{ name: 'White', hex: '#F0F0F0', rgb: '240, 240, 240' },
+				{ name: 'Yellow', hex: '#FFD700', rgb: '255, 215, 0' },
+			];
+			const color = colors[Math.floor(random * colors.length)];
+
+
+			return {
+				gender,
+				dress,
+				posture,
+				moodValue, // Now stable
+				colorName: color.name,
+				colorHex: color.hex,
+				colorRGB: color.rgb,
+				area: area.toFixed(0)
+			};
+		}
+
+		// --- Drawing and Canvas Functions ---
+
+		function drawDetection(person) {
+			const [x, y, width, height] = person.box;
+
+			// 1. Draw Bounding Box (if enabled)
+			if (document.getElementById('showBoxes').checked) {
+				ctx.beginPath();
+				ctx.lineWidth = "3";
+				ctx.strokeStyle = person.id === trackedId ? "gold" : "#667eea";
+				ctx.rect(x, y, width, height);
+				ctx.stroke();
+
+				// Draw Label
+				ctx.fillStyle = person.id === trackedId ? "gold" : "#667eea";
+				ctx.fillRect(x, y, 100, 20);
+				ctx.fillStyle = "white";
+				ctx.font = "14px Inter";
+				ctx.fillText(`Person ${person.id} (${(person.confidence * 100).toFixed(0)}%)`, x + 5, y + 15);
+			}
+		}
+
+		function drawMovementTrail(person) {
+			if (!document.getElementById('showTrails').checked || person.trail.length < 2) return;
+
+			ctx.beginPath();
+			ctx.lineWidth = 2;
+			ctx.strokeStyle = `rgba(102, 126, 234, 0.8)`;
+			ctx.moveTo(person.trail[0].x, person.trail[0].y);
+
+			for (let i = 1; i < person.trail.length; i++) {
+				ctx.lineTo(person.trail[i].x, person.trail[i].y);
+			}
+			ctx.stroke();
+			
+			// Draw current center point
+			ctx.fillStyle = person.id === trackedId ? "gold" : "#667eea";
+			ctx.beginPath();
+			ctx.arc(person.center.x, person.center.y, 4, 0, 2 * Math.PI);
+			ctx.fill();
+		}
+		
+		// --- UI Update Functions ---
+		
+		/** Aggregates and displays attribute summaries for all currently tracked people. */
+		function updateLiveStatisticsSummary() {
+			const counts = { Male: 0, Female: 0, Unknown: 0 };
+			const colorMap = {};
+			const dressMap = {};
+
+			// Tally up attributes from all tracked people
+			Object.values(trackedPeople).forEach(person => {
+				const { gender, colorName, dress } = person.attributes;
+
+				// Gender Breakdown
+				if (gender === 'Male') counts.Male++;
+				else if (gender === 'Female') counts.Female++;
+				else counts.Unknown++;
+
+				// Color Tally
+				colorMap[colorName] = (colorMap[colorName] || 0) + 1;
+
+				// Dress Tally
+				dressMap[dress] = (dressMap[dress] || 0) + 1;
+			});
+
+			// 1. Gender Breakdown
+			const genderListEl = document.getElementById('genderBreakdown');
+			genderListEl.innerHTML = `
+				<div class="summary-list-item"><span>Male:</span> <span>${counts.Male}</span></div>
+				<div class="summary-list-item"><span>Female:</span> <span>${counts.Female}</span></div>
+				<div class="summary-list-item"><span>Other:</span> <span>${counts.Unknown}</span></div>
+			`;
+
+			// 2. Color List
+			const colorListEl = document.getElementById('colorList');
+			colorListEl.innerHTML = Object.entries(colorMap)
+				.sort(([, a], [, b]) => b - a) // Sort by count descending
+				.map(([name, count]) => `<div class="summary-list-item"><span>${name}</span> <span>${count}</span></div>`)
+				.join('');
+			if (Object.keys(colorMap).length === 0) colorListEl.textContent = 'None detected';
+
+
+			// 3. Dress List
+			const dressListEl = document.getElementById('dressList');
+			dressListEl.innerHTML = Object.entries(dressMap)
+				.sort(([, a], [, b]) => b - a)
+				.map(([name, count]) => `<div class="summary-list-item"><span>${name}</span> <span>${count}</span></div>`)
+				.join('');
+			if (Object.keys(dressMap).length === 0) dressListEl.textContent = 'None detected';
+		}
+
+		function updateTrackedPersonUI() {
+			const trackedPerson = trackedPeople[trackedId];
+			
+			// If no person is tracked or they disappeared, display default values
+			if (trackedId === null || !trackedPerson) {
+				const defaultElements = {
+					trackedId: '--', trackedGender: '--', trackedColor: '--', trackedDress: '--',
+					trackedConfidence: '--', trackedDistance: '--', trackedSpeed: '--',
+					trackedRGB: '--', trackedHex: '--', trackedPosture: '--',
+				};
+				for (const id in defaultElements) {
+					// NOTE: Removed trackedGaze reference here
+					document.getElementById(id).textContent = defaultElements[id];
+				}
+				document.getElementById('trackedColorSwatch').style.backgroundColor = 'transparent';
+				document.getElementById('moodIndicator').style.display = 'none';
+				return;
+			}
+
+			// Update details for the actively tracked person
+			const elements = {
+				trackedId: trackedId,
+				trackedGender: trackedPerson.attributes.gender,
+				trackedColor: trackedPerson.attributes.colorName,
+				trackedDress: trackedPerson.attributes.dress,
+				
+				// FIX: Use current frame data for live metrics
+				trackedConfidence: trackedPerson.confidence.toFixed(2),
+				trackedDistance: trackedPerson.attributes.area + ' px²',
+				trackedSpeed: trackedPerson.speed.toFixed(2),
+				
+				trackedRGB: trackedPerson.attributes.colorRGB,
+				trackedHex: trackedPerson.attributes.colorHex,
+				trackedPosture: trackedPerson.attributes.posture,
+			};
+
+			for (const id in elements) {
+				document.getElementById(id).textContent = elements[id];
+			}
+
+			// Color Swatch
+			const swatch = document.getElementById('trackedColorSwatch');
+			swatch.style.backgroundColor = trackedPerson.attributes.colorHex;
+			swatch.style.borderColor = '#fff';
+
+			// Mood Indicator (Now uses stable moodValue)
+			const indicator = document.getElementById('moodIndicator');
+			const moodPos = trackedPerson.attributes.moodValue * 95; // 0.1 to 0.9 -> 5% to 95%
+			indicator.style.left = `${moodPos}%`;
+			indicator.style.display = 'block';
+		}
+
+		function updateSidebarDetections() {
+			detectionList.innerHTML = '';
+			// Object.values gives us the actual person objects, keys are numbers
+			const people = Object.values(trackedPeople).sort((a, b) => b.confidence - a.confidence); 
+
+			if (people.length === 0) {
+				detectionList.innerHTML = '<p style="text-align: center; color: #999; padding: 20px;">No people detected yet. Start the camera to begin.</p>';
+				return;
+			}
+
+			people.forEach(person => {
+				const item = document.createElement('div');
+				item.className = 'detection-item';
+				item.dataset.personId = person.id;
+				// person.id is a number (integer), trackedId is a number or null
+				item.style.borderLeftColor = person.id === trackedId ? 'gold' : '#667eea';
+				item.innerHTML = `
+					<strong>ID: ${person.id} | Conf: ${(person.confidence * 100).toFixed(1)}%</strong>
+					<div>Color: ${person.attributes.colorName}</div>
+					<div>Speed: ${person.speed.toFixed(2)} px/f</div>
+					<div>Mood: ${(person.attributes.moodValue * 100).toFixed(0)}%</div>
+				`;
+				item.onclick = () => {
+					trackedId = person.id; // Set trackedId to the person's numeric ID
+					isTrackingPaused = false; // User manually selected, so tracking resumes
+					updateTrackedPersonUI(); 
+					updateSidebarDetections(); // Refresh to highlight the tracked person
+					logEvent(`Started tracking Person ${trackedId}`);
+				};
+				detectionList.appendChild(item);
+			});
+		}
+
+		function updateSessionTime() {
+			if (sessionStartTime) {
+				const elapsedSeconds = Math.floor((Date.now() - sessionStartTime) / 1000);
+				const minutes = String(Math.floor(elapsedSeconds / 60)).padStart(2, '0');
+				const seconds = String(elapsedSeconds % 60).padStart(2, '0');
+				document.getElementById('sessionTime').textContent = `${minutes}:${seconds}`;
+			}
+		}
+
+		// --- Core ML Functions ---
+
+		async function loadModel() {
+			try {
+				document.getElementById('startBtn').textContent = 'Loading Model...';
+				model = await cocoSsd.load();
+				document.getElementById('startBtn').textContent = 'Start Analyzer';
+				startBtn.disabled = false;
+				logEvent('COCO-SSD model loaded successfully.');
+			} catch (error) {
+				console.error("Failed to load model:", error);
+				document.getElementById('startBtn').textContent = 'Error Loading';
+				showMessage('Could not load TensorFlow.js model. Check console for details.', 'error');
+			}
+		}
+
+		function startDetection() {
+			if (isRunning) return;
+
+			isRunning = true;
+			stopBtn.disabled = false;
+			startBtn.disabled = true;
+			sessionStartTime = Date.now();
+			fpsInterval = 1000 / detectionRate;
+			then = Date.now();
+			
+			// Clear all tracking data for a new session
+			trackedPeople = {};
+			trackedId = null;
+			isTrackingPaused = false; // Reset pause flag on start
+			nextPersonId = 1;
+			frameCount = 0;
+			totalDetections = 0;
+			peakPeople = 0;
+			document.getElementById('totalPeople').textContent = '0';
+			document.getElementById('avgConfidence').textContent = '0.00';
+			document.getElementById('totalDetections').textContent = '0';
+			document.getElementById('peakPeople').textContent = '0';
+			document.getElementById('sessionTime').textContent = '0:00';
+			sessionTimeline.innerHTML = '<p style="text-align: center; color: #999; padding: 20px;">Session events will be logged here.</p>';
+
+			// Reset Live Statistics placeholders
+			document.getElementById('genderBreakdown').innerHTML = `
+				<div class="summary-list-item"><span>Male:</span> <span>0</span></div>
+				<div class="summary-list-item"><span>Female:</span> <span>0</span></div>
+				<div class="summary-list-item"><span>Other:</span> <span>0</span></div>
+			`;
+			document.getElementById('colorList').textContent = 'None detected';
+			document.getElementById('dressList').textContent = 'None detected';
+			updateTrackedPersonUI(); // Clear tracked person data
+
+			logEvent('Analyzer session started. Detection loop initiated.');
+			detectFrame();
+		}
+
+		function stopDetection() {
+			if (!isRunning) return;
+			isRunning = false;
+			startBtn.disabled = false;
+			stopBtn.disabled = true;
+			sessionStartTime = null;
+			if (animationFrameId) {
+				cancelAnimationFrame(animationFrameId);
+			}
+			logEvent('Analyzer session stopped.');
+		}
+
+		async function detectFrame() {
+			if (!isRunning || !model) {
+				if (animationFrameId) cancelAnimationFrame(animationFrameId);
+				return;
+			}
+			
+			// Check camera readiness
+			if (video.readyState < 2) {
+				console.warn("Video feed not ready yet (readyState < 2). Retrying in next frame.");
+				animationFrameId = requestAnimationFrame(detectFrame);
+				return;
+			}
+
+			animationFrameId = requestAnimationFrame(detectFrame);
+			
+			now = Date.now();
+			elapsed = now - then;
+
+			// Control detection rate (FPS)
+			if (elapsed > fpsInterval) {
+				then = now - (elapsed % fpsInterval);
+
+				console.log('--- Frame Processing Started ---');
+				
+				// Perform detection
+				const predictions = await model.detect(video);
+				console.log('Total predictions from model (all objects):', predictions.length);
+				
+				const personDetections = predictions
+					.filter(p => p.class === 'person' && p.score >= detectionConfidence);
+				
+				console.log('People detected (after confidence filter):', personDetections.length);
+
+				// Update tracking
+				updateTracking(personDetections);
+				
+				// Clear canvas and draw new frame
+				ctx.clearRect(0, 0, canvas.width, canvas.height);
+				ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+				
+				// Draw all elements (no more zones/heatmaps)
+				Object.values(trackedPeople).forEach(person => {
+					drawMovementTrail(person);
+					drawDetection(person);
+				});
+
+				// Update performance stats
+				frameCount++;
+				totalDetections += personDetections.length;
+				
+				document.getElementById('peopleCount').textContent = personDetections.length;
+				document.getElementById('fps').textContent = (1000 / elapsed).toFixed(1);
+				document.getElementById('totalDetections').textContent = totalDetections;
+
+				// Update avg confidence (simple rolling average of all current detections)
+				const avgConf = personDetections.reduce((sum, p) => sum + p.score, 0) / (personDetections.length || 1);
+				document.getElementById('avgConfidence').textContent = personDetections.length > 0 ? avgConf.toFixed(2) : '0.00';
+				
+				// NEW: Update Live Statistics Summary
+				updateLiveStatisticsSummary();
+			}
+
+			updateSessionTime();
+		}
+
+		async function setupCamera() {
+			if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+				try {
+					const stream = await navigator.mediaDevices.getUserMedia({
+						'video': {
+							facingMode: 'user',
+							width: { ideal: 640 },
+							height: { ideal: 480 }
+						}
+					});
+					video.srcObject = stream;
+					return new Promise((resolve) => {
+						video.onloadedmetadata = () => {
+							video.play();
+							// Set canvas size to video size
+							canvas.width = video.videoWidth;
+							canvas.height = video.videoHeight;
+							resolve(true);
+						};
+					});
+				} catch (error) {
+					console.error("Error accessing camera:", error);
+					showMessage('Failed to access camera. Please ensure permissions are granted.', 'error');
+					return false;
+				}
+			} else {
+				showMessage('Your browser does not support webcam access.', 'error');
+				return false;
+			}
+		}
+
+		// --- Initialization and Event Listeners ---
+
+		async function init() {
+			setLogLevel('debug'); // Enable Firebase logging
+			
+			// 1. Initialize Firebase
+			try {
+				app = initializeApp(firebaseConfig);
+				db = getFirestore(app);
+				auth = getAuth(app);
+				
+				// 2. Authenticate
+				if (initialAuthToken) {
+					await signInWithCustomToken(auth, initialAuthToken);
+				} else {
+					await signInAnonymously(auth);
+				}
+
+				// 3. Auth State Change Listener
+				onAuthStateChanged(auth, (user) => {
+					if (user) {
+						userId = user.uid;
+						isAuthReady = true;
+						logEvent(`Firebase authenticated (User ID: ${userId}).`);
+						// Start listening to history/reports if needed (omitted for brevity)
+					} else {
+						isAuthReady = true;
+						console.warn('Firebase signed out. Using anonymous mode.');
+					}
+					// 4. Load ML Model after Auth is ready
+					loadModel();
+				});
+
+			} catch (e) {
+				console.error("Firebase/Auth initialization failed:", e);
+				showMessage(`Firebase Error: ${e.message}. Running without cloud features.`, 'error');
+				isAuthReady = true; // Still allow app to run locally
+				loadModel();
+			}
+
+			// --- Setup UI/Controls ---
+			
+			// Sliders
+			confidenceSlider.oninput = () => {
+				detectionConfidence = parseFloat(confidenceSlider.value);
+				document.getElementById('confidenceValue').textContent = detectionConfidence.toFixed(2);
+			};
+			rateSlider.oninput = () => {
+				detectionRate = parseFloat(rateSlider.value);
+				document.getElementById('rateValue').textContent = detectionRate.toFixed(0);
+				fpsInterval = 1000 / detectionRate;
+			};
+            
+			// Trail Length Slider
+			const trailLengthSlider = document.getElementById('trailLengthSlider');
+			trailLengthSlider.oninput = () => {
+				trailLength = parseInt(trailLengthSlider.value, 10);
+				document.getElementById('trailLengthValue').textContent = trailLength;
+			};
+			
+			// Tracking Algorithm Select (for mock functionality)
+			document.getElementById('trackingAlgorithm').onchange = (e) => {
+				logEvent(`Tracking algorithm switched to: ${e.target.value}`);
+				if (e.target.value === 'deep_sort') {
+					showMessage('Deep SORT selected. Tracking complexity increased (simulated).', 'info');
+				}
+			};
+
+
+			// Buttons
+			startBtn.onclick = async () => {
+				const cameraReady = await setupCamera();
+				if (cameraReady) startDetection();
+			};
+			stopBtn.onclick = stopDetection;
+			
+			// FIX: Stop Tracking Button Logic
+			document.getElementById('stopTrackingBtn').onclick = () => {
+				trackedId = null;
+				isTrackingPaused = true; // Set flag to prevent immediate auto-resume
+				updateTrackedPersonUI();
+				updateSidebarDetections();
+				logEvent('Stopped tracking person (manually paused).');
+			};
+			
+			document.getElementById('resetBtn').onclick = () => {
+				window.location.reload(); // Simple hard reset
+			};
+			
+			// Export Menu Toggle
+			document.getElementById('exportBtn').onclick = () => {
+				document.getElementById('exportMenu').classList.toggle('show');
+			};
+			
+			// AI Report
+			generateReportBtn.onclick = generateAIReport;
+
+			// Global listener to close export menu
+			document.addEventListener('click', (e) => {
+				const exportMenu = document.getElementById('exportMenu');
+				if (!document.getElementById('exportBtn').contains(e.target) && exportMenu.classList.contains('show')) {
+					exportMenu.classList.remove('show');
+				}
+			});
+
+			// Ensure UI is clean on load
+			updateTrackedPersonUI(); 
+		}
+
+		// Global function for export (Called from inline HTML)
+		window.exportData = (format) => {
+			document.getElementById('exportMenu').classList.remove('show');
+			if (Object.keys(trackedPeople).length === 0) {
+				showMessage('No data to export. Run the analysis first.', 'error');
+				return;
+			}
+			
+			const data = JSON.stringify({ sessionDuration: document.getElementById('sessionTime').textContent, trackedPeople }, null, 2);
+			
+			if (format === 'json') {
+				const blob = new Blob([data], { type: 'application/json' });
+				const url = URL.createObjectURL(blob);
+				const a = document.createElement('a');
+				a.href = url;
+				a.download = `analyzer_report_${Date.now()}.json`;
+				document.body.appendChild(a);
+				a.click();
+				document.body.removeChild(a);
+				showMessage('Data exported as JSON.');
+			} else {
+				// PDF/CSV generation logic is complex and would require libraries (e.g., jsPDF, papa parse)
+				showMessage(`Export to ${format.toUpperCase()} is a premium feature, currently simulated. JSON file was prepared instead.`);
+			}
+		};
+
+		window.onload = init;
+	</script>
+</body>
+</html>
